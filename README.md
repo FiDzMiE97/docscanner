@@ -18,6 +18,9 @@ Scanner dokumen, buku, IC dan pasport yang berjalan dalam pelayar telefon.
 Gambar diproses dan disimpan dalam telefon sahaja. Jangan muat naik imbasan atau IC ke repository ini.
 
 ## Kemas kini
-Bila fail app diubah, naikkan nombor `imbas-5` dalam `sw.js`.
+Bila fail app diubah, naikkan nombor `imbas-6` dalam `sw.js`.
+
+## Stress test
+Buka https://fidzmie97.github.io/docscanner/ujian.html di telefon, pilih tahap dan tekan **Mula ujian**. Ia guna dokumen tiruan dan simpanan berasingan, jadi imbasan sebenar tidak disentuh. Selepas `index.html` diubah, jalankan `node bina-ujian.mjs . .`.
 
 PDF.js oleh Mozilla, lesen Apache 2.0 (`PDFJS-LICENSE.txt`).

@@ -2,7 +2,7 @@
 const $=i=>document.getElementById(i),A4=[595.28,841.89],MM=72/25.4;
 const KIND={doc:{t:'Dokumen'},book:{t:'Buku'},ic:{t:'Kad IC',ar:856/540,w:85.6,h:54,s:['Depan','Belakang']},pass:{t:'Pasport',ar:125/88,w:125,h:88,s:['Muka butiran']}};
 const FL={doc:[['warna','Buang bayang'],['hp','Hitam putih'],['kelabu','Kelabu'],['cerah','Cerah'],['asli','Asli']],card:[['cerah','Cerah'],['kelabu','Kelabu'],['asli','Asli']]};
-let docs=[],cur=null,mode='doc',folder='',sel=null,busy=false,ed=null,dbx=null,dl=null,ask=null,undoFn=null,tt=0,slotI;
+let docs=[],cur=null,mode='doc',folder='',sel=null,busy=false,ed=null,dbx=null,dl=null,ask=null,undoFn=null,endFn=null,tt=0,slotI,fullAt=0,svAt=0,svMs=0;
 
 /* ---- Kecil-kecil ---- */
 const mk=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,w);c.height=Math.max(1,h);return c},ctx=c=>c.getContext('2d',{willReadFrequently:true}),px=c=>ctx(c).getImageData(0,0,c.width,c.height),blob=(c,q)=>new Promise((r,j)=>c.toBlob(b=>b?r(b):j(Error('blob')),'image/jpeg',q)),tick=()=>new Promise(r=>setTimeout(r,20));
@@ -10,8 +10,9 @@ const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=nu
 const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem('imbas.'+k);localStorage.setItem('imbas.'+k,v)}catch{return null}};
 const card=d=>!!KIND[d.kind].ar,z2=n=>String(n).padStart(2,'0'),stamp=d=>`${d.getFullYear()}-${z2(d.getMonth()+1)}-${z2(d.getDate())} ${z2(d.getHours())}.${z2(d.getMinutes())}`;
 const ico=n=>{const N='http://www.w3.org/2000/svg',a=document.createElementNS(N,'svg'),u=document.createElementNS(N,'use');a.setAttribute('class','i');u.setAttribute('href','#i-'+n);a.append(u);return a},ib=(n,fn,l,c='sq')=>{const b=bt('',fn,l,c);b.append(ico(n));return b};
-function say(t,fn,label){clearTimeout(tt);$('msg').textContent=t;undoFn=fn||null;$('undo').textContent=label||'Buat asal';$('undo').hidden=!fn;$('toast').classList.add('on');if(!busy||fn)tt=setTimeout(()=>$('toast').classList.remove('on'),fn?9000:3500)}
-$('undo').onclick=()=>{const f=undoFn;undoFn=null;$('toast').classList.remove('on');f?.()};
+function say(t,fn,label,end){if(Date.now()<fullAt+4000&&t!==FULL){end?.();return}clearTimeout(tt);const e0=endFn;endFn=end||null;e0?.();$('msg').textContent=t;undoFn=fn||null;$('undo').textContent=label||'Buat asal';$('undo').hidden=!fn;$('toast').classList.add('on');if(!busy||fn||t===FULL)tt=setTimeout(()=>{$('toast').classList.remove('on');undoFn=null;const e=endFn;endFn=null;e?.()},fn||t===FULL?9000:3500)}
+const FULL='Storan telefon penuh. Simpan PDF sekarang, kemudian padam imbasan lama.',free=a=>{for(const p of a)if(p?.url){URL.revokeObjectURL(p.url);p.url=''}};
+$('undo').onclick=()=>{const f=undoFn;undoFn=endFn=null;$('toast').classList.remove('on');f?.()};
 const idle=async()=>{while(busy||ed)await new Promise(r=>setTimeout(r,60))};
 async function work(t,fn){await idle();busy=true;say(t);await tick();try{return await fn()}catch(e){console.error(e);busy=false;say(e.user||'Tidak berjaya. Cuba sekali lagi.')}finally{busy=false;draw()}}
 const oops=m=>Object.assign(Error(m),{user:m});
@@ -20,9 +21,13 @@ const oops=m=>Object.assign(Error(m),{user:m});
 const rq=r=>new Promise((a,b)=>{r.onsuccess=()=>a(r.result);r.onerror=()=>b(r.error)});
 async function openDb(){try{const r=indexedDB.open('imbas',1);r.onupgradeneeded=()=>{r.result.createObjectStore('docs',{keyPath:'id'})};dbx=await rq(r);docs=await rq(dbx.transaction('docs').objectStore('docs').getAll());navigator.storage?.persist?.().catch(()=>{})}catch(e){dbx=null;$('store').textContent='Pelayar ini tidak benarkan simpanan. Simpan PDF sebelum tutup halaman.'}
   for(const d of docs)for(const p of d.pages)if(p)p.url=URL.createObjectURL(p.out)}
-const strip=d=>({...d,pages:d.pages.map(p=>{if(!p)return p;const{url,...o}=p;return o})});
-async function keep(d){d.at=Date.now();if(!docs.includes(d))docs.push(d);if(!dbx)return;const o=dbx.transaction('docs','readwrite').objectStore('docs');try{await rq(card(d)&&!d.keep?o.delete(d.id):o.put(strip(d)))}catch(e){console.error(e);say('Storan telefon penuh. Simpan PDF sekarang, kemudian padam imbasan lama.')}}
-async function drop(d){docs=docs.filter(x=>x!==d);if(dbx)try{await rq(dbx.transaction('docs','readwrite').objectStore('docs').delete(d.id))}catch{}}
+const strip=({bad,gone,...d})=>({...d,pages:d.pages.map(p=>{if(!p)return p;const{url,...o}=p;return o})});
+/* Berjaya hanya selepas transaksi betul-betul selesai: storan penuh digugurkan semasa commit, bukan semasa put */
+async function keep(d){if(d.gone)return;d.at=Date.now();if(!docs.includes(d))docs.push(d);if(!dbx)return;
+  try{const t=dbx.transaction('docs','readwrite'),o=t.objectStore('docs');card(d)&&!d.keep?o.delete(d.id):o.put(strip(d));await new Promise((a,b)=>{t.oncomplete=a;t.onabort=t.onerror=()=>b(t.error||Error('simpan'))});d.bad=false}catch(e){console.error(e);d.bad=true;fullAt=Date.now();say(FULL)}}
+/* Simpan semasa kerja panjang berjalan. Jarak ikut kelajuan telefon supaya kerja tidak jadi perlahan */
+async function keepSome(d){const n=performance.now();if(d.gone||n-svAt<Math.max(1500,svMs*8))return;await keep(d);svAt=performance.now();svMs=svAt-n}
+async function drop(d){d.gone=true;docs=docs.filter(x=>x!==d);if(dbx)try{await rq(dbx.transaction('docs','readwrite').objectStore('docs').delete(d.id))}catch{}}
 const newDoc=k=>({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:(card({kind:k})?KIND[k].t:'Imbasan')+' '+stamp(new Date),kind:k,folder,at:Date.now(),pages:card({kind:k})?KIND[k].s.map(()=>null):[]});
 
 /* ---- Gambar ---- */
@@ -45,15 +50,15 @@ function split(p,c){const[t,b]=midline(p.q,c),[A,B,C,D]=p.q;return[{...p,q:[A,t,
 async function addPages(d,p,c){for(const x of d.kind==='book'&&!p.pdf?split(p,c):[p]){delete x.url;await finish(x,c);d.pages.push(x)}}
 
 /* ---- Terima gambar dan PDF ---- */
-async function take(list,slot){if(!list.length)return;const d=cur||newDoc(mode);await work('Memproses gambar…',async()=>{let bad=0,n=0;
-  for(const f of list){say(`Memproses gambar ${++n} daripada ${list.length}…`);await tick();let c,p;try{c=f instanceof Blob?await load(f,2600):f;p=await make(c,d)}catch(e){console.error(e);bad++;continue}
-    if(card(d)||list.length===1){cur=d;const i=card(d)?slot??Math.max(0,d.pages.findIndex(x=>!x)):-1;busy=false;openEd(p,c,async()=>{if(i>=0){await finish(p,c);d.pages[i]=p}else await addPages(d,p,c);await keep(d)},d.kind==='book');return}
-    await addPages(d,p,c)}
-  if(d.pages.length){cur=d;await keep(d)}busy=false;say(bad?`${bad} gambar tidak dapat dibuka. Guna JPG atau PNG.`:`${list.length} gambar ditambah.`)})}
-async function takePdf(f){if(!f)return;await work('Membuka PDF…',async()=>{const L=await import(window.PDFJS?.lib||'./pdf.js');L.GlobalWorkerOptions.workerSrc=window.PDFJS?.worker||new URL('./pdf.worker.js',location.href).href;let D;try{D=await L.getDocument({data:await f.arrayBuffer()}).promise}catch(e){throw e.name==='PasswordException'?oops('PDF ini ada kata laluan. Buka kuncinya dahulu.'):oops('PDF ini tidak dapat dibuka.')}
-  const d=cur&&!card(cur)?cur:newDoc('doc');if(d!==cur)d.name=f.name.replace(/\.pdf$/i,'');
-  for(let i=1;i<=D.numPages;i++){say(`Membaca muka ${i} daripada ${D.numPages}…`);const g=await D.getPage(i),v=g.getViewport({scale:1}),w=g.getViewport({scale:2000/Math.max(v.width,v.height)}),c=mk(Math.round(w.width),Math.round(w.height));await g.render({canvasContext:ctx(c),viewport:w,background:'#fff'}).promise;const p=await make(c,d,true);p.pdf=true;await addPages(d,p,c)}
-  cur=d;await keep(d);busy=false;say(`${D.numPages} muka PDF ditambah.`)})}
+async function take(list,slot){if(!list.length)return;const d=cur||newDoc(mode);await work('Memproses gambar…',async()=>{let bad=0,n=0;svAt=0;
+  for(const f of list){if(d.gone)return;say(`Memproses gambar ${++n} daripada ${list.length}…`);await tick();let c,p;try{c=f instanceof Blob?await load(f,2600):f;p=await make(c,d)}catch(e){console.error(e);bad++;continue}
+    if(card(d)||list.length===1){cur=d;const i=card(d)?slot??Math.max(0,d.pages.findIndex(x=>!x)):-1;busy=false;openEd(p,c,async()=>{if(i>=0){await finish(p,c);if(d.pages[i]!==p)free([d.pages[i]]);d.pages[i]=p}else await addPages(d,p,c);await keep(d)},d.kind==='book');return}
+    await addPages(d,p,c);await keepSome(d)}
+  if(d.gone)return;if(d.pages.length){cur=d;await keep(d)}busy=false;say(bad?`${bad} gambar tidak dapat dibuka. Guna JPG atau PNG.`:`${list.length} gambar ditambah.`)})}
+async function takePdf(f){if(!f)return;await work('Membuka PDF…',async()=>{const L=await import(window.PDFJS?.lib||'./pdf.js');L.GlobalWorkerOptions.workerSrc=window.PDFJS?.worker||new URL('./pdf.worker.js',location.href).href;const J=L.getDocument({data:await f.arrayBuffer()});let D,bad=0;try{try{D=await J.promise}catch(e){throw e.name==='PasswordException'?oops('PDF ini ada kata laluan. Buka kuncinya dahulu.'):oops('PDF ini tidak dapat dibuka.')}
+  const d=cur&&!card(cur)?cur:newDoc('doc');if(d!==cur)d.name=f.name.replace(/\.pdf$/i,'');svAt=0;
+  for(let i=1;i<=D.numPages;i++){if(d.gone)return;say(`Membaca muka ${i} daripada ${D.numPages}…`);await tick();try{const g=await D.getPage(i),v=g.getViewport({scale:1}),w=g.getViewport({scale:2000/Math.max(v.width,v.height)}),c=mk(Math.round(w.width),Math.round(w.height));await g.render({canvasContext:ctx(c),viewport:w,background:'#fff'}).promise;const p=await make(c,d,true);p.pdf=true;await addPages(d,p,c);g.cleanup()}catch(e){console.error(e);bad++;continue}await keepSome(d)}
+  if(d.gone)return;if(!d.pages.length)throw oops('PDF ini tidak dapat dibuka.');cur=d;await keep(d);busy=false;say(bad?`${D.numPages-bad} muka PDF ditambah, ${bad} muka rosak.`:`${D.numPages} muka PDF ditambah.`)}finally{J.destroy().catch(()=>{})}})}
 for(const[i,f]of[['cam',x=>take(x,slotI)],['gal',x=>take(x,slotI)],['pdf',x=>takePdf(x[0])]])$(i).onchange=e=>{const x=[...e.target.files];e.target.value='';f(x);slotI=undefined};
 const gallery=i=>{slotI=i;$('gal').click()};
 
@@ -67,20 +72,20 @@ function drawHome(){const s=$('find').value.trim().toLowerCase(),F=folders();if(
   const L=docs.filter(d=>(!folder||d.folder===folder)&&(!s||(d.name+' '+(d.folder||'')+' '+(d.text||'')).toLowerCase().includes(s))).sort((a,b)=>b.at-a.at);
   $('empty').hidden=docs.length>0;$('find').hidden=docs.length<4&&!s;$('none').hidden=!docs.length||L.length>0;
   $('list').replaceChildren(...L.map(d=>{const r=el('div','it'),p=d.pages.find(Boolean),b=bt('',()=>{if(sel){sel.has(d)?sel.delete(d):sel.add(d)}else{cur=d;scrollTo(0,0)}draw()},(sel?'Pilih ':'Buka ')+d.name,'open'),t=el('span','th'),x=el('span','tx');if(p){const i=new Image;i.src=p.url;i.alt='';t.append(i)}
-    const w=new Date(d.at),day=w.toDateString()===new Date().toDateString()?'hari ini':`${w.getDate()}/${w.getMonth()+1}/${w.getFullYear()}`;x.append(el('b','',d.name),el('span','',`${card(d)?KIND[d.kind].t:d.pages.length+' muka'}, ${day}${card(d)&&!d.keep?', hilang bila ditutup':''}`));b.append(t,x);r.append(b);
+    const w=new Date(d.at),day=w.toDateString()===new Date().toDateString()?'hari ini':`${w.getDate()}/${w.getMonth()+1}/${w.getFullYear()}`;x.append(el('b','',d.name),el('span','',`${card(d)?KIND[d.kind].t:d.pages.length+' muka'}, ${day}${card(d)&&!d.keep?', hilang bila ditutup':d.bad?', belum disimpan':''}`));b.append(t,x);r.append(b);
     if(sel){b.setAttribute('aria-pressed',sel.has(d));r.classList.toggle('on',sel.has(d));r.append(el('span','tick'))}else r.append(ib('more',()=>docMenu(d),'Pilihan untuk '+d.name));return r}));
   for(const b of $('modes').children)b.setAttribute('aria-pressed',b.dataset.k===mode);
   if(sel){$('sN').textContent=sel.size+' dipilih';$('sM').disabled=sel.size<2||[...sel].some(card);$('sD').disabled=!sel.size}instUI()}
 function docMenu(d){menu(d.name,[['Simpan sebagai fail',()=>{cur=d;draw();openOut()}],['Tukar nama',()=>rename(d)],['Letak dalam folder',()=>form('Nama folder',d.folder||'',async v=>{d.folder=v;await keep(d);draw()},folders())],
   !card(d)&&['Buat salinan',async()=>{await keep({...d,id:newDoc('doc').id,name:d.name+' (salinan)',pages:d.pages.map(p=>({...p,a:[...p.a],url:URL.createObjectURL(p.out)}))});draw()}],['Padam',()=>del([d]),'hot']])}
 const rename=d=>form('Nama dokumen',d.name,async v=>{if(v){d.name=v;await keep(d);draw()}});
-async function del(a){for(const d of a)await drop(d);if(a.includes(cur))cur=null;sel=null;draw();say(`${a.length} imbasan dipadam.`,async()=>{for(const d of a){const t=d.at;await keep(d);d.at=t}draw()})}
+async function del(a){for(const d of a)await drop(d);if(a.includes(cur))cur=null;sel=null;draw();say(`${a.length} imbasan dipadam.`,async()=>{for(const d of a){const t=d.at;d.gone=false;await keep(d);d.at=t}draw()},'',()=>{for(const d of a)if(d.gone)free(d.pages)})}
 $('find').oninput=()=>draw();$('hMenu').onclick=()=>menu('Pilihan',[docs.length&&['Pilih beberapa imbasan',()=>{sel=new Set;draw()}],canInst()&&['Pasang di skrin utama',install],['Tentang simpanan',()=>{$('hT').textContent='Simpanan';$('hB').textContent='Imbasan disimpan dalam pelayar telefon ini sahaja, tidak dimuat naik. Kalau data pelayar dipadam, imbasan turut hilang. Simpan PDF untuk dokumen penting.';$('how').showModal()}]]);$('sX').onclick=()=>{sel=null;draw()};$('sD').onclick=()=>del([...sel]);
 $('sM').onclick=async()=>{const a=[...sel].sort((x,y)=>x.at-y.at),d=newDoc('doc');d.name='Gabungan '+stamp(new Date);d.pages=a.flatMap(x=>x.pages.map(p=>({...p,a:[...p.a],url:URL.createObjectURL(p.out)})));sel=null;await keep(d);cur=d;draw();say('Digabung jadi satu dokumen baru. Yang asal masih ada.')};
 $('modes').replaceChildren(...Object.entries(KIND).map(([k,v])=>{const b=bt(v.t,()=>{mode=k;draw()});b.dataset.k=k;return b}));
 function drawDoc(){const d=cur,c=card(d);$('dName').firstElementChild.textContent=d.name;$('dSave').disabled=busy||!d.pages.some(Boolean);$('dAdd').hidden=c;$('dAll').hidden=c;$('dOcr').hidden=c||!ask;$('keepL').hidden=!c||!dbx;$('keepC').checked=!!d.keep;
   $('pages').className=c?'cards':'';$('pages').replaceChildren(...d.pages.map((p,i)=>{const r=el('div'),t=c?KIND[d.kind].s[i]:'Muka '+(i+1),h=el('div','cap');
-    const rm=async()=>{if(c)d.pages[i]=null;else d.pages.splice(i,1);await keep(d);draw();say(t+' dipadam.',async()=>{if(c)d.pages[i]=p;else d.pages.splice(i,0,p);await keep(d);draw()})},mv=async j=>{[d.pages[i],d.pages[j]]=[d.pages[j],d.pages[i]];await keep(d);draw()};
+    const rm=async()=>{if(c)d.pages[i]=null;else d.pages.splice(i,1);await keep(d);draw();say(t+' dipadam.',async()=>{if(c)d.pages[i]=p;else d.pages.splice(i,0,p);await keep(d);draw()},'',()=>d.pages.includes(p)||free([p]))},mv=async j=>{[d.pages[i],d.pages[j]]=[d.pages[j],d.pages[i]];await keep(d);draw()};
     if(!p){const b=bt('',()=>shoot(i),'Ambil gambar '+t,'face');b.append(ico('cam'),'Ambil gambar');h.append(el('span','',t),bt('Galeri',()=>gallery(i),'Pilih '+t+' dari galeri','txt'));r.append(h,b);return r}
     const b=bt('',()=>edit(p,i),'Laras '+t,'im'),m=new Image;m.src=p.url;m.alt=t;b.append(m);
     h.append(el('span',p.ok?'':'warn',c?t:p.ok?String(i+1):`${i+1}, semak bucu`),ib('more',()=>menu(t,c?[['Ambil semula',()=>shoot(i)],['Ganti dari galeri',()=>gallery(i)],['Padam',rm,'hot']]:[i>0&&['Gerak ke depan',()=>mv(i-1)],i<d.pages.length-1&&['Gerak ke belakang',()=>mv(i+1)],['Padam',rm,'hot']]),'Pilihan untuk '+t));
@@ -88,7 +93,7 @@ function drawDoc(){const d=cur,c=card(d);$('dName').firstElementChild.textConten
 $('dAdd').onclick=()=>menu('Tambah muka',[['Ambil gambar',()=>shoot()],['Pilih dari galeri',()=>gallery()],['Buka PDF',()=>$('pdf').click()]]);
 $('dBack').onclick=async()=>{if(cur&&!cur.pages.some(Boolean))await drop(cur);cur=null;draw()};$('dMenu').onclick=()=>docMenu(cur);$('dName').onclick=()=>rename(cur);
 $('keepC').onchange=async()=>{cur.keep=$('keepC').checked;await keep(cur);say(cur.keep?'Kad ini disimpan dalam telefon.':'Kad ini hilang apabila halaman ditutup.')};
-$('dAll').onclick=()=>menu('Penapis untuk semua muka',FL.doc.map(([k,t])=>[t,()=>{const d=cur;work('Menukar penapis…',async()=>{let n=0;for(const p of d.pages){say(`Menukar muka ${++n} daripada ${d.pages.length}…`);p.f=k;await finish(p,await load(p.src));await tick()}await keep(d);busy=false;say('Semua muka ditukar.')})}]));
+$('dAll').onclick=()=>menu('Penapis untuk semua muka',FL.doc.map(([k,t])=>[t,()=>{const d=cur;work('Menukar penapis…',async()=>{let n=0;for(const p of [...d.pages]){if(d.gone)return;say(`Menukar muka ${++n} daripada ${d.pages.length}…`);p.f=k;await finish(p,await load(p.src));await tick()}if(d.gone)return;await keep(d);busy=false;say('Semua muka ditukar.')})}]));
 async function edit(p,i){const d=cur;await idle();let c;try{c=await load(p.src)}catch{return say('Gambar gagal dibuka.')}openEd(p,c,async()=>{await finish(p,c);d.pages[i]=p;await keep(d)})}
 
 /* ---- Editor ---- */
@@ -176,7 +181,11 @@ const enc=async(c,q)=>({jpg:new Uint8Array(await(await blob(c,q)).arrayBuffer())
 const run=sh=>{const F=[],save=(b,n)=>sh?void F.push(new File([b],n,{type:b.type})):saveFile(b,n),end=async t=>{busy=false;if(!sh)return say(t);if(await share(F))$('toast').classList.remove('on');else say('Fail siap dikongsi.',()=>share(F),'Kongsi')};const d=cur,c=card(d),f=fmt,Q={s:[1300,.6],m:[1754,.78],l:[2300,.9]}[$('qual').value],P=d.pages.filter(Boolean),t=$('wm').checked?$('purpose').value.trim().toUpperCase()||'SALINAN SAHAJA':'',pw=f==='pdf'?$('pw').value:'',n=clean(d.name),A=$('psize').value==='a4';$('out').close();
   work('Membina fail…',async()=>{const get=async p=>{let x=await load(p.out,c?{s:900,m:1200,l:1800}[$('qual').value]:Q[0]);if(c&&x.height>x.width)x=rotated(x,1);if(t)mark(x,t);await tick();return x},q=c?Math.max(.78,Q[1]):Q[1];let B;
     if(f==='jpg'){let i=0;for(const p of P){B=await blob(await get(p),q);await save(B,P.length>1?`${n}-${z2(++i)}.jpg`:n+'.jpg')}return end(`${P.length} gambar siap.`)}
-    if(f==='long'){const X=[];for(const p of P)X.push(await get(p));const w0=1240,H=X.reduce((s,x)=>s+x.height*w0/x.width,0),k=Math.min(1,16000/H,Math.sqrt(16e6/(w0*H))),o=mk(Math.round(w0*k),Math.round(H*k)),g=o.getContext('2d');let y=0;for(const x of X){const h=x.height*w0/x.width*k;g.drawImage(x,0,y,o.width,h+1);y+=h}B=await blob(o,q);await save(B,n+'.jpg')}
+    if(f==='long'){ // lebar sekurang-kurangnya 1000 piksel: muka banyak dibahagi kepada beberapa gambar
+      const R=[];for(const p of P){const i=new Image;i.src=p.url;await new Promise((a,b)=>{i.onload=a;i.onerror=b});R.push(i.naturalHeight/i.naturalWidth)}
+      const w0=1240,sum=R.reduce((a,b)=>a+b),N=Math.ceil(sum/16),G=[[]];let z=0;P.forEach((p,i)=>{if(G.at(-1).length&&G.length<N&&z+R[i]/2>sum/N*G.length)G.push([]);G.at(-1).push(i);z+=R[i]});
+      let m=0;for(const I of G){const H=I.reduce((a,i)=>a+R[i]*w0,0),k=Math.min(1,16000/H,Math.sqrt(16e6/(w0*H))),o=mk(Math.round(w0*k),Math.round(H*k)),g=o.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,o.width,o.height);let y=0;for(const i of I){const x=await get(P[i]),h=R[i]*w0*k;g.drawImage(x,0,y,o.width,h+1);y+=h;x.width=0}B=await blob(o,q);o.width=0;await save(B,G.length>1?`${n}-${z2(++m)}.jpg`:n+'.jpg')}
+      if(G.length>1)return end(`${G.length} gambar panjang siap, dibahagi supaya teks jelas.`)}
     else{const S=[];if(c){const K=KIND[d.kind],k=+$('scale').value,w=K.w*k*MM,h=K.h*k*MM,gap=16*MM,items=[];let y=k>1?(A4[1]-P.length*h-(P.length-1)*gap)/2:50*MM;for(const p of P){items.push({...await enc(await get(p),q),x:(A4[0]-w)/2,y,w,h});y+=h+gap}S.push({w:A4[0],h:A4[1],items})}
       else for(const p of P){const x=await get(p),land=x.width>x.height,k0=A4[1]/Math.max(x.width,x.height),w=A?A4[+land]:x.width*k0,h=A?A4[+!land]:x.height*k0,k=Math.min(w/x.width,h/x.height);S.push({w,h,items:[{...await enc(x,q),x:(w-x.width*k)/2,y:(h-x.height*k)/2,w:x.width*k,h:x.height*k}]})}
       if(pw&&!globalThis.crypto?.subtle)throw oops('Kata laluan PDF perlukan alamat https. Kosongkan kata laluan atau guna versi app.');B=await makePDF(S,pw);await save(B,n+'.pdf')}
