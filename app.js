@@ -80,7 +80,7 @@ function docMenu(d){menu(d.name,[['Simpan sebagai fail',()=>{cur=d;draw();openOu
   !card(d)&&['Buat salinan',async()=>{await keep({...d,id:newDoc('doc').id,name:d.name+' (salinan)',pages:d.pages.map(p=>({...p,a:[...p.a],url:URL.createObjectURL(p.out)}))});draw()}],['Padam',()=>del([d]),'hot']])}
 const rename=d=>form('Nama dokumen',d.name,async v=>{if(v){d.name=v;await keep(d);draw()}});
 async function del(a){for(const d of a)await drop(d);if(a.includes(cur))cur=null;sel=null;draw();say(`${a.length} imbasan dipadam.`,async()=>{for(const d of a){const t=d.at;d.gone=false;await keep(d);d.at=t}draw()},'',()=>{for(const d of a)if(d.gone)free(d.pages)})}
-$('find').oninput=()=>draw();$('hMenu').onclick=()=>menu('Pilihan',[docs.length&&['Pilih beberapa imbasan',()=>{sel=new Set;draw()}],canInst()&&['Pasang di skrin utama',install],['Tentang simpanan',()=>{$('hT').textContent='Simpanan';$('hB').textContent='Imbasan disimpan dalam pelayar telefon ini sahaja, tidak dimuat naik. Kalau data pelayar dipadam, imbasan turut hilang. Simpan PDF untuk dokumen penting.';$('how').showModal()}]]);$('sX').onclick=()=>{sel=null;draw()};$('sD').onclick=()=>del([...sel]);
+$('find').oninput=()=>draw();$('hMenu').onclick=()=>menu('Pilihan',[docs.length&&['Pilih beberapa imbasan',()=>{sel=new Set;draw()}],canInst()&&['Pasang di skrin utama',install],semakLagi&&['Semak versi baru'+(verTxt?' (kini '+verTxt+')':''),()=>{say('Sedang menyemak versi baru.');semakLagi(true)}],['Tentang simpanan',()=>{$('hT').textContent='Simpanan';$('hB').textContent='Imbasan disimpan dalam pelayar telefon ini sahaja, tidak dimuat naik. Kalau data pelayar dipadam, imbasan turut hilang. Simpan PDF untuk dokumen penting.';$('how').showModal()}]]);$('sX').onclick=()=>{sel=null;draw()};$('sD').onclick=()=>del([...sel]);
 $('sM').onclick=async()=>{const a=[...sel].sort((x,y)=>x.at-y.at),d=newDoc('doc');d.name='Gabungan '+stamp(new Date);d.pages=a.flatMap(x=>x.pages.map(p=>({...p,a:[...p.a],url:URL.createObjectURL(p.out)})));sel=null;await keep(d);cur=d;draw();say('Digabung jadi satu dokumen baru. Yang asal masih ada.')};
 $('modes').replaceChildren(...Object.entries(KIND).map(([k,v])=>{const b=bt(v.t,()=>{mode=k;draw()});b.dataset.k=k;return b}));
 function drawDoc(){const d=cur,c=card(d);$('dName').firstElementChild.textContent=d.name;$('dSave').disabled=busy||!d.pages.some(Boolean);$('dAdd').hidden=c;$('dAll').hidden=c;$('dOcr').hidden=c||!ask;$('keepL').hidden=!c||!dbx;$('keepC').checked=!!d.keep;
@@ -200,11 +200,31 @@ $('ocrS').onclick=()=>{const t=$('ocrT').value;$('ocr').close();work('Menyimpanâ
 for(const i of['menu','form','how'])$(i+'X').onclick=()=>$(i).close();for(const x of document.querySelectorAll('dialog:not(.full)'))x.addEventListener('click',e=>{if(e.target===x&&x.id!=='sign'&&x.id!=='ocr')x.close()});
 
 /* ---- Pasang sebagai app (hanya versi yang dihoskan melalui https) ---- */
-let bip=null;const alone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true,iOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(/Mac/.test(navigator.platform)&&navigator.maxTouchPoints>1),pwa=!!document.querySelector('link[rel=manifest]');
+let semakLagi=null,verTxt='',bip=null;const alone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true,iOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(/Mac/.test(navigator.platform)&&navigator.maxTouchPoints>1),pwa=!!document.querySelector('link[rel=manifest]');
 function canInst(){return pwa&&!alone}function instUI(){$('inst').hidden=!canInst()||!!sel||ls('noinst')==='1'||!(bip||iOS)}
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();bip=e;instUI()});addEventListener('appinstalled',()=>{bip=null;ls('noinst','1');instUI();say('App sudah dipasang di skrin utama.')});
 async function install(){if(bip){const e=bip;bip=null;e.prompt();await e.userChoice.catch(()=>{});instUI();return}$('hT').textContent='Pasang di skrin utama';$('hB').textContent=iOS?'Buka halaman ini dalam Safari. Tekan butang Share, pilih Add to Home Screen, kemudian Add.':'Buka menu pelayar (tiga titik), kemudian pilih Install app atau Add to Home screen.';$('how').showModal()}
 $('instGo').onclick=install;$('instX').onclick=()=>{ls('noinst','1');instUI()};
+
+/* ---- Kemas kini: sw.js membanding fail di internet dengan salinan dalam telefon. Tiada nombor versi untuk dinaikkan ---- */
+if(pwa&&/^http/.test(location.protocol)&&'serviceWorker'in navigator){
+  const tulisVersi=t=>{verTxt=t},beritahu=t=>{if(!busy)say(t)},tunjuk=()=>{$('upd').hidden=false};
+  const tanya=(t,had)=>new Promise(async ok=>{ setTimeout(()=>ok(null),had); try { const r=await navigator.serviceWorker.ready, c=new MessageChannel(); c.port1.onmessage=e=>ok(e.data); r.active.postMessage(t,[c.port2]) } catch { ok(null) } });
+  const tarikhVersi=v=>new Date(v).toLocaleString('ms-MY',{dateStyle:'medium',timeStyle:'short'});
+  let v0=0, akhir=0; const mula=async()=>{ const r=await tanya('versi',8000); if (r?.v&&!v0) { v0=r.v; tulisVersi(tarikhVersi(v0)) } };
+  const semakVersi=async tekan=>{ akhir=Date.now(); const r=navigator.onLine===false?null:await tanya('semak',45000), ada=!!r&&(r.s==='baru'||!!v0&&!!r.v&&r.v!==v0);
+    if (ada) tunjuk(); else if (tekan) beritahu(!r||r.s==='gagal'?'Tak dapat semak versi baru. Cuba lagi bila ada internet.':'Anda sudah guna versi terkini.') };
+  const pasangVersi=async()=>{ await tanya('pakai',15000); try { sessionStorage.barudikemas='1' } catch {} location.reload() };
+  semakLagi=semakVersi;$('updX').onclick=()=>{$('upd').hidden=true};
+  $('updGo').onclick=()=>{if(busy||ed||cam)return say('Tunggu kerja ini siap dahulu.');
+    const go=()=>{$('updGo').disabled=true;$('updGo').textContent='Mengemas kini';pasangVersi()},n=docs.filter(d=>d.pages.some(Boolean)&&(!dbx||d.bad||card(d)&&!d.keep)).length;
+    if(!n)return go();menu(`${n} imbasan belum disimpan dalam telefon`,[['Batal dan simpan PDF dahulu',()=>{}],['Kemas kini juga, imbasan itu akan hilang',go,'hot']])};
+  addEventListener('load',()=>setTimeout(()=>{ mula(); semakVersi() },2500));
+  navigator.serviceWorker.addEventListener('controllerchange',mula);
+  document.addEventListener('visibilitychange',()=>{ if (!document.hidden&&Date.now()-akhir>300000) semakVersi() }); // app dibuka semula dari latar belakang
+  addEventListener('online',()=>semakVersi()); setInterval(()=>{ if (!document.hidden&&Date.now()-akhir>1200000) semakVersi() },60000); // app yang dibiarkan terbuka
+  addEventListener('load',()=>setTimeout(()=>{try{if(sessionStorage.barudikemas){delete sessionStorage.barudikemas;beritahu('DocScanner sudah dikemas kini.')}}catch{}},600));
+}
 
 draw();openDb().then(()=>{draw();const m=new URLSearchParams(location.search).get('imbas');if(pwa&&KIND[m]){history.replaceState(null,'',location.pathname);mode=m;draw();shoot()}});
 }

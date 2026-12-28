@@ -18,7 +18,7 @@ Scanner dokumen, buku, IC dan pasport yang berjalan dalam pelayar telefon.
 Gambar diproses dan disimpan dalam telefon sahaja. Jangan muat naik imbasan atau IC ke repository ini.
 
 ## Kemas kini
-Bila fail app diubah, naikkan nombor `imbas-7` dalam `sw.js`.
+Push sahaja, tiada nombor versi untuk dinaikkan. App membanding failnya dengan yang di internet dan menunjukkan **Versi baru sudah sedia**. Kalau butang tak ditekan, versi baru masuk sendiri bila app dibuka semula. Semak sendiri: menu ⋯ > Semak versi baru. Fail baru yang app perlukan mesti ditambah dalam `F` di `sw.js`.
 
 ## Stress test
 Buka https://fidzmie97.github.io/docscanner/ujian.html di telefon, pilih tahap dan tekan **Mula ujian**. Ia guna dokumen tiruan dan simpanan berasingan, jadi imbasan sebenar tidak disentuh. Selepas `index.html` diubah, jalankan `node bina-ujian.mjs . .`.
