@@ -24,7 +24,7 @@ async function openDb(){try{const r=indexedDB.open('imbas',1);r.onupgradeneeded=
 const strip=({bad,gone,...d})=>({...d,pages:d.pages.map(p=>{if(!p)return p;const{url,...o}=p;return o})});
 /* Berjaya hanya selepas transaksi betul-betul selesai: storan penuh digugurkan semasa commit, bukan semasa put */
 async function keep(d){if(d.gone)return;d.at=Date.now();if(!docs.includes(d))docs.push(d);if(!dbx)return;
-  try{const t=dbx.transaction('docs','readwrite'),o=t.objectStore('docs');card(d)&&!d.keep?o.delete(d.id):o.put(strip(d));await new Promise((a,b)=>{t.oncomplete=a;t.onabort=t.onerror=()=>b(t.error||Error('simpan'))});d.bad=false}catch(e){console.error(e);d.bad=true;fullAt=Date.now();say(FULL)}}
+  try{const t=dbx.transaction('docs','readwrite'),o=t.objectStore('docs');card(d)&&!d.keep?o.delete(d.id):o.put(strip(d));await new Promise((a,b)=>{t.oncomplete=a;t.onabort=t.onerror=()=>b(t.error||Error('simpan'))});d.bad=false;fullAt=0}catch(e){console.error(e);d.bad=true;fullAt=Date.now();say(FULL)}}
 /* Simpan semasa kerja panjang berjalan. Jarak ikut kelajuan telefon supaya kerja tidak jadi perlahan */
 async function keepSome(d){const n=performance.now();if(d.gone||n-svAt<Math.max(1500,svMs*8))return;await keep(d);svAt=performance.now();svMs=svAt-n}
 async function drop(d){d.gone=true;docs=docs.filter(x=>x!==d);if(dbx)try{await rq(dbx.transaction('docs','readwrite').objectStore('docs').delete(d.id))}catch{}}
