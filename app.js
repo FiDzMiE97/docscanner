@@ -42,7 +42,7 @@ function marks(g,list,x,y,w,h){const L=Math.max(w,h);for(const t of list){g.save
   else if(t.t==='box'){g.fillStyle='#000';g.fillRect(x+t.x*w,y+t.y*h,t.w*w,t.h*h)}
   else if(t.t==='text'){g.font=`600 ${t.s*L}px "Schibsted Grotesk",system-ui,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillStyle=t.c;g.fillText(t.d,x+t.x*w,y+t.y*h);t.bw=g.measureText(t.d).width/L;t.bh=t.s*1.3}
   else{const i=signs.get(t.d);t.bw=t.s;t.bh=t.s*i.height/i.width;g.drawImage(i,x+t.x*w-t.bw*L/2,y+t.y*h-t.bh*L/2,t.bw*L,t.bh*L)}g.restore()}}
-async function finish(p,c){const o=adjust(base(c,p,2300),p);await prep(p.a);marks(ctx(o),p.a,0,0,o.width,o.height);p.out=await blob(o,.92);if(p.url)URL.revokeObjectURL(p.url);p.url=URL.createObjectURL(p.out)}
+async function finish(p,c){const o=adjust(base(c,p,2300),p);await prep(p.a);marks(ctx(o),p.a,0,0,o.width,o.height);p.out=await blob(o,.92);p.sz=[o.width,o.height];if(p.url)URL.revokeObjectURL(p.url);p.url=URL.createObjectURL(p.out)}
 async function make(c,d,full){const ar=KIND[d.kind].ar,r=full?{q:[[0,0],[1,0],[1,1],[0,1]],score:1}:find(c,ar),p={ar:ar||0,q:r.q,ok:r.score>0,rot:0,f:full?'asli':ar?'cerah':'warna',br:0,ct:0,a:[],src:await blob(c,.93)};
   if(ar){const[w,h]=outSize(p.q.map(a=>[a[0]*c.width,a[1]*c.height]),0,100,c.width,c.height);if(h>w)p.rot=3}return p}
 const midline=(q,c)=>{const P=q.map(a=>[a[0]*c.width,a[1]*c.height]),m=homography(100,100,P),f=(x,y)=>{const z=m[6]*x+m[7]*y+1;return[(m[0]*x+m[1]*y+m[2])/z/c.width,(m[3]*x+m[4]*y+m[5])/z/c.height]};return[f(50,0),f(50,100)]};
@@ -66,13 +66,13 @@ const gallery=i=>{slotI=i;$('gal').click()};
 const menu=(title,items)=>{$('mT').textContent=title;$('mB').replaceChildren(...items.filter(Boolean).map(([t,f,c])=>bt(t,()=>{$('menu').close();f()},'',c)));$('menu').showModal()};
 function form(title,val,ok,list){$('fDate').hidden=true;$('fT').textContent=title;$('fI').value=val;$('fL').replaceChildren(...(list||[]).map(v=>{const o=el('option');o.value=v;return o}));$('form').showModal();$('fI').select();$('fF').onsubmit=e=>{e.preventDefault();$('form').close();ok($('fI').value.trim())}}
 const folders=()=>[...new Set(docs.map(d=>d.folder).filter(Boolean))].sort();
-function draw(){const h=!cur;$('home').hidden=!h;$('doc').hidden=h;$('fHome').hidden=!h||!!sel;$('fDoc').hidden=h;$('fSel').hidden=!sel;h?drawHome():drawDoc()}
+function draw(){const h=!cur;$('home').hidden=!h;$('doc').hidden=h;$('fHome').hidden=!h||!!sel;$('fDoc').hidden=h;$('fSel').hidden=!sel;h?drawHome():drawDoc();const b=[...document.querySelectorAll('.foot')].find(x=>!x.hidden);document.documentElement.style.setProperty('--bar',(b?.offsetHeight||0)+'px')}
 function drawHome(){const s=$('find').value.trim().toLowerCase(),F=folders();if(folder&&!F.includes(folder))folder='';
   $('folders').hidden=!F.length;$('folders').replaceChildren(...['',...F].map(f=>{const b=bt(f||'Semua',()=>{folder=f;draw()});b.setAttribute('aria-pressed',f===folder);return b}));
   const L=docs.filter(d=>(!folder||d.folder===folder)&&(!s||(d.name+' '+(d.folder||'')+' '+(d.text||'')).toLowerCase().includes(s))).sort((a,b)=>b.at-a.at);
   $('empty').hidden=docs.length>0;$('find').hidden=docs.length<4&&!s;$('none').hidden=!docs.length||L.length>0;
   $('list').replaceChildren(...L.map(d=>{const r=el('div','it'),p=d.pages.find(Boolean),b=bt('',()=>{if(sel){sel.has(d)?sel.delete(d):sel.add(d)}else{cur=d;scrollTo(0,0)}draw()},(sel?'Pilih ':'Buka ')+d.name,'open'),t=el('span','th'),x=el('span','tx');if(p){const i=new Image;i.src=p.url;i.alt='';t.append(i)}
-    const w=new Date(d.at),day=w.toDateString()===new Date().toDateString()?'hari ini':`${w.getDate()}/${w.getMonth()+1}/${w.getFullYear()}`;x.append(el('b','',d.name),el('span','',`${card(d)?KIND[d.kind].t:d.pages.length+' muka'}, ${day}${card(d)&&!d.keep?', hilang bila ditutup':d.bad?', belum disimpan':''}`));b.append(t,x);r.append(b);
+    const w=new Date(d.at),day=w.toDateString()===new Date().toDateString()?'hari ini':`${w.getDate()}/${w.getMonth()+1}/${w.getFullYear()}`;x.append(el('b','',d.name),el('span','',`${card(d)?KIND[d.kind].t:d.pages.length+' muka'}, ${day}${card(d)&&!d.keep?', hilang bila ditutup':d.bad?', belum disimpan':''}`));b.append(t,x);r.append(b);if(!sel&&!s&&!folder&&d===L[0]&&p){r.classList.add('baru');const z=el('div','cepat');if(canShare)z.append(bt('Kongsi',()=>{cur=d;draw();openOut()},'Kongsi '+d.name));z.append(bt('Simpan PDF',()=>{if(busy)return;const k=cur;cur=d;siapOut();run(false);cur=k},'Simpan PDF '+d.name),bt('Buka',()=>b.click(),'Buka semula '+d.name));r.append(z)}
     if(sel){b.setAttribute('aria-pressed',sel.has(d));r.classList.toggle('on',sel.has(d));r.append(el('span','tick'))}else r.append(ib('more',()=>docMenu(d),'Pilihan untuk '+d.name));return r}));
   for(const b of $('modes').children)b.setAttribute('aria-pressed',b.dataset.k===mode);
   if(sel){$('sN').textContent=sel.size+' dipilih';$('sM').disabled=sel.size<2||[...sel].some(card);$('sD').disabled=!sel.size}instUI()}
@@ -84,12 +84,13 @@ $('find').oninput=()=>draw();$('hMenu').onclick=()=>menu('Pilihan',[docs.length&
 $('sM').onclick=async()=>{const a=[...sel].sort((x,y)=>x.at-y.at),d=newDoc('doc');d.name='Gabungan '+stamp(new Date);d.pages=a.flatMap(x=>x.pages.map(p=>({...p,a:[...p.a],url:URL.createObjectURL(p.out)})));sel=null;await keep(d);cur=d;draw();say('Digabung jadi satu dokumen baru. Yang asal masih ada.')};
 $('modes').replaceChildren(...Object.entries(KIND).map(([k,v])=>{const b=bt(v.t,()=>{mode=k;draw()});b.dataset.k=k;return b}));
 function drawDoc(){const d=cur,c=card(d);$('dName').firstElementChild.textContent=d.name;$('dSave').disabled=busy||!d.pages.some(Boolean);$('dAdd').hidden=c;$('dAll').hidden=c;$('dOcr').hidden=c||!ask;$('keepL').hidden=!c||!dbx;$('keepC').checked=!!d.keep;
-  $('pages').className=c?'cards':'';$('pages').replaceChildren(...d.pages.map((p,i)=>{const r=el('div'),t=c?KIND[d.kind].s[i]:'Muka '+(i+1),h=el('div','cap');
+  const grid=ls('grid')==='1';$('dGrid').hidden=c;$('dGrid').textContent=grid?'Besar':'Grid';$('pages').className=c?'cards':grid?'':'besar';$('pages').replaceChildren(...d.pages.map((p,i)=>{const r=el('div'),t=c?KIND[d.kind].s[i]:'Muka '+(i+1),h=el('div','cap');
     const rm=async()=>{if(c)d.pages[i]=null;else d.pages.splice(i,1);await keep(d);draw();say(t+' dipadam.',async()=>{if(c)d.pages[i]=p;else d.pages.splice(i,0,p);await keep(d);draw()},'',()=>d.pages.includes(p)||free([p]))},mv=async j=>{[d.pages[i],d.pages[j]]=[d.pages[j],d.pages[i]];await keep(d);draw()};
     if(!p){const b=bt('',()=>shoot(i),'Ambil gambar '+t,'face');b.append(ico('cam'),'Ambil gambar');h.append(el('span','',t),bt('Galeri',()=>gallery(i),'Pilih '+t+' dari galeri','txt'));r.append(h,b);return r}
-    const b=bt('',()=>edit(p,i),'Laras '+t,'im'),m=new Image;m.src=p.url;m.alt=t;b.append(m);
-    h.append(el('span',p.ok?'':'warn',c?t:p.ok?String(i+1):`${i+1}, semak bucu`),ib('more',()=>menu(t,c?[['Ambil semula',()=>shoot(i)],['Ganti dari galeri',()=>gallery(i)],['Padam',rm,'hot']]:[i>0&&['Gerak ke depan',()=>mv(i-1)],i<d.pages.length-1&&['Gerak ke belakang',()=>mv(i+1)],['Padam',rm,'hot']]),'Pilihan untuk '+t));
-    c?r.append(h,b):r.append(b,h);return r}))}
+    const b=bt('',()=>edit(p,i),'Laras '+t,'im'),m=new Image;[m.width,m.height]=p.sz||[1000,1414];m.loading='lazy';m.decoding='async';m.src=p.url;m.alt=t;b.append(m);
+    h.append(el('span',p.ok?'':'warn',c?t:p.ok?t:`${t}, semak bucu`),ib('more',()=>menu(t,c?[['Ambil semula',()=>shoot(i)],['Ganti dari galeri',()=>gallery(i)],['Padam',rm,'hot']]:[i>0&&['Gerak ke depan',()=>mv(i-1)],i<d.pages.length-1&&['Gerak ke belakang',()=>mv(i+1)],['Padam',rm,'hot']]),'Pilihan untuk '+t));
+    c?r.append(h,b):r.append(b,h);return r}));if(!c){const b=bt('',()=>$('dAdd').click(),'','tambah');b.append(ico('add'),'Tambah muka');$('pages').append(b)}}
+$('dGrid').onclick=()=>{ls('grid',ls('grid')==='1'?'0':'1');drawDoc()};
 $('dAdd').onclick=()=>menu('Tambah muka',[['Ambil gambar',()=>shoot()],['Pilih dari galeri',()=>gallery()],['Buka PDF',()=>$('pdf').click()]]);
 $('dBack').onclick=async()=>{if(cur&&!cur.pages.some(Boolean))await drop(cur);cur=null;draw()};$('dMenu').onclick=()=>docMenu(cur);$('dName').onclick=()=>rename(cur);
 $('keepC').onchange=async()=>{cur.keep=$('keepC').checked;await keep(cur);say(cur.keep?'Kad ini disimpan dalam telefon.':'Kad ini hilang apabila halaman ditutup.')};
@@ -99,15 +100,19 @@ async function edit(p,i){const d=cur;await idle();let c;try{c=await load(p.src)}
 /* ---- Editor ---- */
 const cv=$('cv');let tool='move',ink='#0b3fa8';
 function openEd(p,c,done,book){ed={p,c,done,book,view:'crop',drag:-1,q:p.q.map(a=>[...a]),f:p.f,rot:p.rot,br:p.br,ct:p.ct,ar:p.ar,ok:p.ok,a:structuredClone(p.a),hist:[],pick:-1};$('toast').classList.remove('on');$('ed').showModal();$('br').value=p.br;$('ct').value=p.ct;setTool('move');$('adj').hidden=true;$('bAdj').setAttribute('aria-pressed',false);
-  $('flt').replaceChildren(...FL[p.ar?'card':'doc'].map(([k,t])=>{const b=bt(t,()=>{ed.f=k;ed.key='';paint()});b.dataset.k=k;return b}));prep(ed.a).then(paint)}
+  $('flt').replaceChildren(...FL[p.ar?'card':'doc'].map(([k,t])=>{const b=bt('',()=>{ed.f=k;ed.key='';paint()});b.dataset.k=k;b.append(el('canvas'),el('span','',t));return b}));prep(ed.a).then(paint)}
 function closeEd(){$('ed').close();ed=null}
 $('ed').oncancel=e=>{e.preventDefault();$('eX').click()};
 const VIEW=['crop','res','ann'];for(const v of VIEW)$('t_'+v).onclick=()=>{ed.view=v;ed.pick=-1;paint()};
+// Gambar kecil setiap penapis, dikira sekali sahaja bagi setiap kedudukan bucu
+function contoh(){const k=JSON.stringify([ed.q,ed.rot]);if(ed.ck===k)return;ed.ck=k;const c=shrink(ed.c,ed.c.width,ed.c.height,900),q=ed.q.map(a=>[a[0]*c.width,a[1]*c.height]),[w,h]=outSize(q,ed.ar,420,c.width,c.height),m=warp(px(c),q,w,h);
+  for(const b of $('flt').children){const o=mk(w,h);ctx(o).putImageData(applyFilter(new ImageData(new Uint8ClampedArray(m.data),w,h),b.dataset.k),0,0);const R=rotated(o,ed.rot),t=b.firstChild,z=Math.max(128/R.width,160/R.height);t.width=128;t.height=160;const g=t.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(R,(128-R.width*z)/2,0,R.width*z,R.height*z)}}
 function result(){const k=JSON.stringify([ed.q,ed.f]);if(ed.key!==k){ed.key=k;ed.base=base(ed.c,ed,1500);ed.k2=''}const k2=[ed.br,ed.ct,ed.rot]+'';if(ed.k2!==k2){ed.k2=k2;ed.res=adjust(ed.base,ed)}return ed.res}
 function paint(){if(!ed)return;const v=ed.view,cr=v==='crop';for(const x of VIEW){$('t_'+x).setAttribute('aria-pressed',x===v);$('p_'+x).hidden=x!==v}for(const b of $('flt').children)b.setAttribute('aria-pressed',b.dataset.k===ed.f);
   $('hint').textContent=cr?(ed.ok?(ed.book?'Garis putus jadi tempat bahagi dua muka buku.':'Tarik bucu atau tengah garisan.'):'Tepi tidak jelas. Tarik empat bulatan ke bucu kertas.'):v==='res'?'':{move:ed.a.length?'Tekan untuk pilih, tarik untuk alih.':'',pen:'Lukis atas gambar.',hl:'Lukis untuk serlahkan teks.',box:'Tarik kotak hitam untuk tutup nombor atau maklumat.'}[tool];
   const im=cr?ed.c:result(),s=$('stage'),r=Math.min(3,devicePixelRatio||1),W=s.clientWidth,H=s.clientHeight,k=Math.min((W-44)/im.width,(H-44)/im.height);cv.width=W*r;cv.height=H*r;cv.style.width=W+'px';cv.style.height=H+'px';
   const g=cv.getContext('2d'),G=ed.G={k,w:im.width*k,h:im.height*k,x:(W-im.width*k)/2,y:(H-im.height*k)/2};g.scale(r,r);g.drawImage(im,G.x,G.y,G.w,G.h);
+  if(v==='res')contoh();
   if(!cr){marks(g,ed.a,G.x,G.y,G.w,G.h);const t=ed.a[ed.pick];if(v==='ann'&&t){const b=bbox(t);g.strokeStyle='#d6341f';g.lineWidth=2;g.setLineDash([6,4]);g.strokeRect(b[0],b[1],b[2],b[3]);g.setLineDash([]);g.beginPath();g.arc(b[0]+b[2]+9,b[1]+b[3]+9,11,0,7);g.fillStyle='#ffcb2e';g.fill();g.stroke()}$('stT').hidden=v!=='ann';$('aDel').hidden=!t;$('aUndo').hidden=!ed.hist.length;return}$('stT').hidden=true;
   const P=ed.q.map(a=>[G.x+a[0]*G.w,G.y+a[1]*G.h]),path=()=>{P.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath()};g.beginPath();g.rect(G.x,G.y,G.w,G.h);path();g.fillStyle='#0009';g.fill('evenodd');g.beginPath();path();g.strokeStyle='#ffcb2e';g.lineWidth=2.5;g.stroke();
   if(ed.book){const m=midline(ed.q,ed.c);g.beginPath();m.forEach((a,i)=>g[i?'lineTo':'moveTo'](G.x+a[0]*G.w,G.y+a[1]*G.h));g.setLineDash([8,6]);g.stroke();g.setLineDash([])}
@@ -155,7 +160,7 @@ $('sgOk').onclick=()=>{const P=st.flat(),x=Math.min(...P.map(p=>p[0]))-4,y=Math.
 
 /* ---- Kamera langsung dengan tangkap automatik ---- */
 let cam=null;const V=$('vid');
-let noLive=!navigator.mediaDevices?.getUserMedia,auto=ls('auto')!=='0';
+let noLive=!navigator.mediaDevices?.getUserMedia,auto=ls('auto')==='1';
 /* Kebenaran kamera hanya diminta di sini, selepas butang kamera ditekan */
 async function shoot(slot){slotI=slot;if(cam||busy)return;if(noLive)return $('cam').click();let s;
   try{s=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:3840},height:{ideal:2160}}})}catch(e){console.warn(e.name);noLive=true;$('cam').click();return say('Guna kamera telefon. Tekan butang kamera sekali lagi kalau belum terbuka.')}
@@ -164,7 +169,7 @@ $('shoot').onclick=()=>shoot();$('cA').onclick=()=>{auto=!auto;ls('auto',auto?'1
 $('cL').onclick=async()=>{const C=cam;try{await C.s.getVideoTracks()[0].applyConstraints({advanced:[{torch:!C.lamp}]});C.lamp=!C.lamp;$('cL').setAttribute('aria-pressed',C.lamp)}catch{$('cL').hidden=true}};
 async function loop(){while(cam){const C=cam;if(V.videoWidth&&!C.busy){const f=shrink(V,V.videoWidth,V.videoHeight,300),r=detectQuad(px(f),KIND[C.d.kind].ar||0),o=$('ov'),W=o.clientWidth,H=o.clientHeight,k=Math.min(W/V.videoWidth,H/V.videoHeight),w=V.videoWidth*k,h=V.videoHeight*k;o.width=W;o.height=H;const g=o.getContext('2d');
     jejak(C,r.score?r.q:null);if(C.last){g.beginPath();C.last.forEach((a,i)=>g[i?'lineTo':'moveTo']((W-w)/2+a[0]*w,(H-h)/2+a[1]*h));g.closePath();g.fillStyle='#ffcb2e44';g.fill();g.strokeStyle='#ffcb2e';g.lineWidth=3;g.stroke()}
-    $('cH').textContent=C.wait?'Diambil. Tukar ke muka seterusnya.':C.last?(C.hold?'Tahan sekejap…':'Kertas dikesan'):'Halakan ke kertas';if(auto&&C.hold>=4&&!C.wait)await snap()}await new Promise(r=>setTimeout(r,180))}}
+    $('cH').textContent=C.wait?(auto?'Diambil. Tukar ke muka seterusnya.':'Diambil.'):C.last?(auto&&C.hold?'Tahan sekejap…':auto?'Kertas dikesan':'Kertas dikesan. Tekan butang kamera.'):'Halakan ke kertas';if(auto&&C.hold>=4&&!C.wait)await snap()}await new Promise(r=>setTimeout(r,180))}}
 async function snap(){const C=cam;if(!C||C.busy||!V.videoWidth)return;C.busy=true;try{const c=shrink(V,V.videoWidth,V.videoHeight,2600);if(card(C.d)){stopCam();cur=C.d;await take([c],C.slot);return}const p=await make(c,C.d);await addPages(C.d,p,c);C.n++;$('cN').textContent=C.d.pages.length+' muka';$('cX').style.visibility='';C.wait=true;C.hold=0;await keep(C.d)}catch(e){console.error(e);$('cH').textContent='Gagal ambil. Cuba lagi.'}finally{C.busy=false}}
 function stopCam(){cam?.s.getTracks().forEach(t=>t.stop());cam=null;V.srcObject=null;if($('camv').open)$('camv').close()}
 $('cS').onclick=snap;$('cQ').onclick=()=>$('cX').click();$('cX').onclick=()=>{const C=cam;stopCam();if(C?.n)cur=C.d;draw()};$('camv').oncancel=e=>{e.preventDefault();$('cX').click()};document.addEventListener('visibilitychange',()=>document.hidden&&cam&&$('cX').click());
@@ -173,8 +178,14 @@ $('cS').onclick=snap;$('cQ').onclick=()=>$('cX').click();$('cX').onclick=()=>{co
 for(const i of['purpose','qual','scale','psize']){const v=ls(i);if(v!=null)$(i).value=v;$(i).addEventListener('change',()=>ls(i,$(i).value))}
 const clean=s=>s.replace(/[^\p{L}\p{N}._ -]+/gu,'-').replace(/[ -]*-[ -]*/g,'-').replace(/^[.-]+/,'').slice(0,80)||'Imbasan';
 let fmt='pdf';const canShare=(()=>{try{return!window.claude?.use&&!!navigator.canShare?.({files:[new File(['x'],'x.pdf',{type:'application/pdf'})]})}catch{return false}})();
-function openOut(){const c=card(cur);$('wm').checked=c;fmt='pdf';$('pw').value='';$('oMore').open=false;$('oShare').hidden=!canShare;outUI();$('out').showModal()}
-function outUI(){const c=card(cur);for(const b of $('fmt').children){b.setAttribute('aria-pressed',b.dataset.f===fmt);b.hidden=c&&b.dataset.f==='long'}$('pwL').hidden=fmt!=='pdf';$('sizeL').hidden=fmt!=='pdf'||c;$('scaleL').hidden=fmt!=='pdf'||!c;$('wmL').hidden=!$('wm').checked;$('oName').textContent=clean(cur.name)+(fmt==='pdf'?'.pdf':'.jpg')}
+function siapOut(){$('wm').checked=card(cur);fmt='pdf';$('pw').value='';$('oMore').open=false}
+function openOut(){siapOut();$('oShare').hidden=!canShare;$('oGo').className=canShare?'':'go';outUI();$('out').showModal()}
+// Pratonton: helaian pertama seperti yang akan disimpan
+let prevN=0;async function pratonton(){const n=++prevN,d=cur,c=card(d),P=d.pages.filter(Boolean).slice(0,c?2:1),a4=fmt==='pdf'&&(c||$('psize').value==='a4'),wm=$('wm').checked?$('purpose').value.trim().toUpperCase()||'SALINAN SAHAJA':'',K=KIND[d.kind],k=+$('scale').value;let I;try{I=await Promise.all(P.map(p=>load(p.out,700)))}catch{return}if(n!==prevN||cur!==d)return;
+  I=I.map(x=>{if(c&&x.height>x.width)x=rotated(x,1);if(wm)mark(x,wm);return x});const land=!c&&I[0].width>I[0].height,w=a4?(land?594:420):I[0].width,h=a4?(land?420:594):I[0].height,o=$('oPrev');o.width=w;o.height=h;const g=o.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);g.imageSmoothingQuality='high';
+  if(c&&a4){const W=K.w*k*2,H=K.h*k*2;let y=k>1?(594-I.length*H-(I.length-1)*32)/2:100;for(const x of I){g.drawImage(x,(420-W)/2,y,W,H);y+=H+32}}else{const z=Math.min(w/I[0].width,h/I[0].height);g.drawImage(I[0],(w-I[0].width*z)/2,(h-I[0].height*z)/2,I[0].width*z,I[0].height*z)}}
+function outUI(){const c=card(cur);for(const b of $('fmt').children){b.setAttribute('aria-pressed',b.dataset.f===fmt);b.hidden=c&&b.dataset.f==='long'}$('pwL').hidden=fmt!=='pdf';$('sizeL').hidden=fmt!=='pdf'||c;$('scaleL').hidden=fmt!=='pdf'||!c;$('wmL').hidden=!$('wm').checked;$('oName').textContent=clean(cur.name)+(fmt==='pdf'?'.pdf':'.jpg');const m=cur.pages.filter(Boolean).length;$('oInfo').textContent=c?KIND[cur.kind].t:m+' muka';pratonton()}
+for(const i of['purpose','psize','scale'])$(i).addEventListener('input',()=>pratonton());
 for(const b of $('fmt').children)b.onclick=()=>{fmt=b.dataset.f;outUI()};$('wm').onchange=outUI;$('dSave').onclick=openOut;$('oX').onclick=()=>$('out').close();
 async function share(F){try{await navigator.share({files:F});return true}catch(e){if(e.name==='AbortError')return true;console.warn(e.name);return false}}
 function mark(c,t){const g=c.getContext('2d'),w=c.width,h=c.height,L=Math.hypot(w,h),B=Math.min(w,h);g.save();g.translate(w/2,h/2);g.rotate(-Math.atan2(h,w)*.8);g.textAlign='center';g.textBaseline='middle';let s=B*.12;g.font=`700 ${s}px sans-serif`;s*=Math.min(1,L*.6/g.measureText(t).width);g.font=`700 ${s}px sans-serif`;for(const y of[-B*.3,0,B*.3]){g.lineWidth=s*.07;g.strokeStyle='#ffffff80';g.strokeText(t,0,y);g.fillStyle='#b0141480';g.fillText(t,0,y)}g.restore()}

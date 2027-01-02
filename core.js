@@ -98,6 +98,27 @@ function nisbah(q,W,H){const D=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),mudah=(D(q
 function outSize(q,ar,long,W,H){const D=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),n=nisbah(q,W,H),land=n>1;
   if(ar){const L=Math.round(Math.min(long,1800));return land?[L,Math.round(L/ar)]:[Math.round(L/ar),L]}
   let r=land?n:1/n;if(Math.abs(r/1.4142-1)<.05)r=1.4142;const px=Math.max((D(q[0],q[1])+D(q[3],q[2]))/2,(D(q[0],q[3])+D(q[1],q[2]))/2),L=Math.round(Math.min(long,px*1.1)),s=Math.round(L/r);return land?[L,s]:[s,L]}
+// Gambar, cop dan jalur warna bukan bayang. Cari petak kertas dengan merebak dari petak paling terang, kemudian isi kawasan bercetak dengan cahaya kertas di sekelilingnya.
+function kertasSahaja(bg,w,h){const n=w*h,[R,G,B]=bg,L=new Float32Array(n);for(let i=0;i<n;i++)L[i]=R[i]*.3+G[i]*.59+B[i]*.11+1;
+  const ur=[...L].sort((a,b)=>a-b),hi=ur[n*.95|0],s0=[...Array(n).keys()].filter(i=>L[i]>hi*.9),med=f=>{const a=s0.map(f).sort((x,y)=>x-y);return a[a.length>>1]},rg=med(i=>R[i]/(G[i]+1)),bg0=med(i=>B[i]/(G[i]+1));
+  const tint=i=>Math.abs(R[i]/(G[i]+1)-rg)+Math.abs(B[i]/(G[i]+1)-bg0),ok=new Uint8Array(n),q=s0.filter(i=>tint(i)<.12);for(const i of q)ok[i]=1;
+  const jiran=(i,fn)=>{const x=i%w;if(x)fn(i-1);if(x<w-1)fn(i+1);if(i>=w)fn(i-w);if(i<n-w)fn(i+w)};
+  while(q.length){const i=q.pop();jiran(i,j=>{if(!ok[j]&&Math.abs(Math.log(L[j]/L[i]))<.07&&tint(j)<.12){ok[j]=1;q.push(j)}})}
+  // Kertas di bawah bayang bersempadan keras: kawasan rata, sewarna dengan kertas dan sampai ke tepi gambar
+  {const lihat=new Uint8Array(n);for(let s=0;s<n;s++){if(ok[s]||lihat[s]||tint(s)>=.12)continue;const c=[s];lihat[s]=1;let tepi=0;for(let k=0;k<c.length;k++){const i=c[k],x=i%w;if(!x||x===w-1||i<w||i>=n-w)tepi++;jiran(i,j=>{if(!ok[j]&&!lihat[j]&&tint(j)<.12&&Math.abs(Math.log(L[j]/L[i]))<.07){lihat[j]=1;c.push(j)}})}
+    if(tepi>3&&c.length>30&&L[s]>hi*.25)for(const i of c)ok[i]=1}}
+  const isi=new Uint8Array(n),seen=new Uint8Array(n);let any=false;
+  for(let s=0;s<n;s++){if(ok[s]||seen[s])continue;const c=[s];seen[s]=1;let tepi=0,l=0,l2=0,t=0,kl=0,kn=0;
+    for(let k=0;k<c.length;k++){const i=c[k],x=i%w;if(!x||x===w-1||i<w||i>=n-w)tepi++;l+=L[i];l2+=L[i]*L[i];t+=tint(i);jiran(i,j=>{if(ok[j]){kl+=L[j];kn++}else if(!seen[j]){seen[j]=1;c.push(j)}})}
+    const m=l/c.length,sd=Math.sqrt(Math.max(0,l2/c.length-m*m))/m,terang=kn?kl/kn:hi,warna=t/c.length>.16;
+    // Bayang: warna sama dengan kertas, rata, dan biasanya masuk dari tepi gambar
+    if(!warna&&(tepi||m>terang*.5&&sd<.12))continue;if(warna&&tepi>c.length*.5)continue;for(const i of c)isi[i]=1;any=true}
+  if(!any)return;
+  for(const a of bg){let v=Float32Array.from(a),k=new Float32Array(n);for(let i=0;i<n;i++)k[i]=isi[i]?0:1;
+    // isi lapis demi lapis dari kertas berhampiran, kemudian licinkan
+    for(let more=true;more;){more=false;const v2=v.slice(),k2=k.slice();for(let i=0;i<n;i++)if(!k[i]){let s=0,c=0;jiran(i,j=>{if(k[j]){s+=v[j];c++}});if(c){v2[i]=s/c;k2[i]=1}else more=true}let same=true;for(let i=0;i<n&&same;i++)same=k[i]===k2[i];v=v2;k=k2;if(same)break}
+    for(let it=0;it<60;it++){const v2=v.slice();for(let i=0;i<n;i++)if(isi[i]){let s=0,c=0;jiran(i,j=>{s+=v[j];c++});v2[i]=s/c}v=v2}
+    a.set(v)}}
 function applyFilter(im,f){const d=im.data,W=im.width,H=im.height;if(f==='asli')return im;
   if(f==='cerah'||f==='kelabu'){const hi=new Uint32Array(256);for(let i=0;i<d.length;i+=4)hi[(d[i]*77+d[i+1]*150+d[i+2]*29)>>8]++;
     const n=W*H;let lo=0,up=255,s=0;while(lo<90&&(s+=hi[lo])<n*.01)lo++;s=0;while(up>120&&(s+=hi[up])<n*.01)up--;
@@ -108,7 +129,8 @@ function applyFilter(im,f){const d=im.data,W=im.width,H=im.height;if(f==='asli')
   for(let gy=0;gy<gh;gy++)for(let gx=0;gx<gw;gx++)for(let c=0;c<3;c++){const v=[];for(let y=gy*B;y<Math.min(H,gy*B+B);y+=2)for(let x=gx*B;x<Math.min(W,gx*B+B);x+=2)v.push(d[(y*W+x)*4+c]);v.sort((a,b)=>a-b);bg[c][gy*gw+gx]=v[(v.length*.85)|0]}
   const pass=(a,r,fn)=>{const o=new Float32Array(a.length);for(let y=0;y<gh;y++)for(let x=0;x<gw;x++){const v=[];for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++){const Y=Math.min(gh-1,Math.max(0,y+j)),X=Math.min(gw-1,Math.max(0,x+i));v.push(a[Y*gw+X])}o[y*gw+x]=fn(v)}return o};
   const mx=v=>Math.max(...v),av=v=>v.reduce((a,b)=>a+b)/v.length;
-  for(let c=0;c<3;c++)bg[c]=pass(pass(pass(bg[c],2,mx),2,av),1,av);
+  for(let c=0;c<3;c++)bg[c]=pass(bg[c],2,mx);if(f==='warna')kertasSahaja(bg,gw,gh);
+  for(let c=0;c<3;c++)bg[c]=pass(pass(bg[c],2,av),1,av);
   for(let y=0;y<H;y++){const v=Math.min(gh-1.001,Math.max(0,(y+.5)/B-.5)),b=v|0,g=v-b,b2=Math.min(gh-1,b+1);
     for(let x=0;x<W;x++){const u=Math.min(gw-1.001,Math.max(0,(x+.5)/B-.5)),a=u|0,e=u-a,a2=Math.min(gw-1,a+1),n=(y*W+x)*4,r=[0,0,0];
       for(let c=0;c<3;c++){const p=bg[c],q=(p[b*gw+a]*(1-e)+p[b*gw+a2]*e)*(1-g)+(p[b2*gw+a]*(1-e)+p[b2*gw+a2]*e)*g;r[c]=d[n+c]/Math.max(40,q)}

@@ -24,6 +24,6 @@ Push sahaja, tiada nombor versi untuk dinaikkan. App membanding failnya dengan y
 Buka https://fidzmie97.github.io/docscanner/ujian.html di telefon, pilih tahap dan tekan **Mula ujian**. Ia guna dokumen tiruan dan simpanan berasingan, jadi imbasan sebenar tidak disentuh. Selepas `index.html` diubah, jalankan `node bina-ujian.mjs . .`.
 
 ## Ukur kesan tepi
-`node ukur-tepi.mjs` melukis ratusan gambar tiruan (kertas melengkung, terpotong, putih atas putih dan lain-lain) dan mengira berapa yang dikesan tepat. Jalankan sebelum dan selepas mengubah `core.js`.
+`node ukur-tepi.mjs` melukis ratusan gambar tiruan (kertas melengkung, terpotong, putih atas putih dan lain-lain) dan mengira berapa yang dikesan tepat. Jalankan sebelum dan selepas mengubah `core.js`. `node ukur-warna.mjs` pula mengukur sama ada penapis Buang bayang mengekalkan warna gambar dan cop.
 
 PDF.js oleh Mozilla, lesen Apache 2.0 (`PDFJS-LICENSE.txt`).
